@@ -16,8 +16,8 @@ class OutputController extends ModuleController
     public function getIndex(): RedirectResponse
     {
         $page = 'backend.ui.'.CustomModuleAccess::PAGE_OVERVIEW;
-        // The routes of the 2.0 panel exist also where the panel is off and answers 404. EasyDCIM 1.x has no such check.
-        $panel = is_callable([BackendUiAccess::class, 'panelEnabled']) && BackendUiAccess::panelEnabled() && Route::has($page);
+        // EasyDCIM 1.x has no 2.0 panel: the address stays on My Modules there.
+        $panel = class_exists(BackendUiAccess::class) && Route::has($page);
 
         return redirect()->to(route($panel ? $page : 'backend.modules.addons', [], false));
     }
