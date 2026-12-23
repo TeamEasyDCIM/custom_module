@@ -11,6 +11,7 @@ use ArrayObject;
 use EasyDcim\Components\Provisioning\Log\LogService;
 use EasyDcim\Components\Provisioning\Modules\ProvisioningModuleInterface;
 use Illuminate\Support\Facades\Log;
+use Modules\Addons\CustomModule\Proxmox\ProxmoxRebootMethod;
 
 /**
  * Backend domain event subscriber for Custom Module.
@@ -33,6 +34,14 @@ class CustomModuleEventHandler
         $events->listen('easydcim.modules: os.remote.provisioning.start:during', [$this, 'onOsInstallationStart']);
         $events->listen('easydcim.modules: os.remote.provisioning.cancel:during', [$this, 'onOsInstallationCancel']);
         $events->listen('easydcim.modules: os.remote.provisioning.end:during', [$this, 'onOsInstallationEnd']);
+
+        // A reboot method of its own: Proxmox VE. It does nothing until it is enabled in the settings of the module.
+        $events->listen('easydcim.modules: os.remote.provisioning.configuration.fields', [ProxmoxRebootMethod::class, 'serverFields']);
+        $events->listen('easydcim.modules: os.remote.provisioning.device.configuration.fields', [ProxmoxRebootMethod::class, 'deviceFields']);
+        $events->listen('easydcim.device.os.install: reboot', [ProxmoxRebootMethod::class, 'reboot']);
+        foreach (['end:before', 'cancel:after', 'fail:after'] as $moment) {
+            $events->listen('easydcim.modules: os.remote.provisioning.'.$moment, [ProxmoxRebootMethod::class, 'restoreBootOrder']);
+        }
 
         // Optional order/provisioning examples. Uncomment when you want to run them.
         // $events->listen('easydcim.service.after: activate', [$this, 'afterServiceActivate']);

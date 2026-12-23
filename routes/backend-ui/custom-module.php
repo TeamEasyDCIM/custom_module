@@ -84,6 +84,7 @@ $endpoints()->group($safely(static function () use ($id, $tables, $throttle): vo
     Route::get('header', [HeaderController::class, 'show'])->name('header');
     Route::get('overview', [OverviewController::class, 'show'])->name('overview.show');
     Route::post('overview/check', [OverviewController::class, 'check'])->middleware($throttle('overview.check'))->name('overview.check');
+    Route::post('overview/proxmox-test', [OverviewController::class, 'testProxmox'])->middleware($throttle('overview.proxmox-test'))->name('overview.proxmox-test');
     Route::get('settings', [SettingsController::class, 'show'])->name('settings.show');
     Route::patch('settings', [SettingsController::class, 'update'])->middleware($throttle('settings.update'))->name('settings.update');
 

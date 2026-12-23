@@ -23,8 +23,8 @@ entries, pages, columns, actions, filters and Summary parts; its endpoints answe
 options stay.
 
 While active, the sample writes a log line for every saved or deleted device, sets the operating system installation
-status text and runs one scheduled command, `custom-module:command`, which only prints text. The settings are only
-stored. `custom-module:ipmi-bmc-reset` **resets the BMC of every IPMI device**; it runs only when you start it yourself.
+status text and runs one scheduled command, `custom-module:command`, which only prints text. The General Settings are only
+stored; the Proxmox reboot method is off until you enable it. `custom-module:ipmi-bmc-reset` **resets the BMC of every IPMI device**; it runs only when you start it yourself.
 
 ## What is available
 
@@ -42,6 +42,8 @@ Everything here is PHP only. No front-end build is needed.
 | Pages, endpoints and their checks | `routes/backend-ui/custom-module.php` |
 | API v3 endpoints (Sanctum) | `routes.php`, `Controller/Api/v3/ExampleController.php` |
 | Domain events | `CustomModuleEventHandler.php` |
+| Reboot method and device settings for OS installations | `Proxmox/ProxmoxRebootMethod.php` |
+| Encrypted secret in a settings form | `Proxmox/ProxmoxSettings.php`, `SettingsController.php` |
 | Model observer, Artisan commands, schedule, mail, migration | `Observers`, `Commands`, `CustomModuleProvider.php`, `Mail`, `database` |
 
 ## What is not available
@@ -111,6 +113,38 @@ A page on an invalid or taken address, a menu entry without its page and a colum
 key are left out and logged.
 
 **Keep column projectors and Summary cards fast.** They run for every row and on every Summary read. Read local data only.
+
+## Example: a reboot method of your own
+
+EasyDCIM restarts a server into network boot when an operating system installation starts. The built-in ways are IPMI,
+PDU and Manual. `Proxmox/ProxmoxRebootMethod.php` adds one for Proxmox VE virtual machines.
+
+**An installation stops the virtual machine and erases its disks.** Use it for machines that EasyDCIM may reinstall.
+
+1. In Proxmox VE create an API token that reaches only these virtual machines. It needs to read their configuration
+   (`VM.Audit`), start and stop them (`VM.PowerMgmt`) and change their boot order (`VM.Config.Disk`; some versions ask for
+   `VM.Config.Options`).
+2. In **Custom Module > Settings** enter the API address and the token, turn the method on, then use **Test Proxmox
+   Connection** on the Overview page.
+3. Edit the device and in the **OS Installation** section select **Proxmox API** as the Reboot Method and enter the node and the VM ID.
+   API v3 does the same: `POST /api/v3/admin/os/{deviceId}/configuration` with `rebootmethod` = `custom_module_proxmox`,
+   `custom_module_proxmox_node` and `custom_module_proxmox_vm`.
+   The virtual machine must have a network card with the **MAC Address** of the device; otherwise nothing is changed.
+
+The module stops the machine, puts that network card first in the boot order and starts it. When the installation ends,
+fails or is cancelled, the disk goes first again; Proxmox applies it at the next full stop and start.
+
+To support another system, replace `ProxmoxClient` and the steps of `restart()`. These events do the work:
+
+| Event | Use |
+| --- | --- |
+| `easydcim.modules: os.remote.provisioning.configuration.fields` | Offer the method as the default of a provisioning server |
+| `easydcim.modules: os.remote.provisioning.device.configuration.fields` | Offer the method and its fields on a device |
+| `easydcim.device.os.install: reboot` | Restart the server when the method is yours |
+| `easydcim.modules: os.remote.provisioning.end:before`, `cancel:after`, `fail:after` | Clean up |
+
+Keep no secret in the device fields: API v3 answers them. Store it as `ProxmoxSettings` does, encrypted, and ask for it
+again when the address it is sent to changes.
 
 ## Changes from 1.x
 

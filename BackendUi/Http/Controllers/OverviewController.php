@@ -14,6 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Modules\Addons\CustomModule\BackendUi\Services\CustomModuleAccess;
 use Modules\Addons\CustomModule\BackendUi\Services\CustomModuleSettings;
 use Modules\Addons\CustomModule\Model\CustomModel;
+use Modules\Addons\CustomModule\Proxmox\ProxmoxClient;
+use Modules\Addons\CustomModule\Proxmox\ProxmoxException;
+use Modules\Addons\CustomModule\Proxmox\ProxmoxSettings;
 
 /** The Overview page: counters, buttons and cards on the `addons-declarative-overview` template. */
 final class OverviewController extends BackendUiController
@@ -41,11 +44,12 @@ final class OverviewController extends BackendUiController
      *
      * @param  CustomModuleAccess  $access  Module availability.
      * @param  CustomModuleSettings  $settings  Stored module settings.
+     * @param  ProxmoxSettings  $proxmox  Stored Proxmox connection.
      * @return JsonResponse Backend UI response envelope.
      *
      * @response 200 scenario="Synthetic success excerpt" {"success":true,"status":"success","message":"Success","data":{"notice":null,"stats":[],"actions":[],"cards":[]}}
      */
-    public function show(CustomModuleAccess $access, CustomModuleSettings $settings): JsonResponse
+    public function show(CustomModuleAccess $access, CustomModuleSettings $settings, ProxmoxSettings $proxmox): JsonResponse
     {
         $lang = CustomModuleAccess::LANG;
         $ready = $access->tableReady();
@@ -62,6 +66,8 @@ final class OverviewController extends BackendUiController
                 ['key' => 'api_endpoints', 'label' => trans($lang.'card_api_endpoints'), 'value' => count(self::API_ENDPOINTS), 'sub' => $api, 'icon' => 'code'],
             ],
             'actions' => [
+                ...($proxmox->active() ? [['key' => 'proxmox_test', 'label' => trans($lang.'proxmox_test'), 'kind' => 'api', 'method' => 'POST',
+                    'url' => route(CustomModuleAccess::ROUTE.'.overview.proxmox-test', [], false)]] : []),
                 ['key' => 'check', 'label' => trans($lang.'action_run_check'), 'kind' => 'api', 'method' => 'POST',
                     'url' => route(CustomModuleAccess::ROUTE.'.overview.check', [], false), 'variant' => 'primary'],
                 ['key' => 'open_items', 'label' => trans($lang.'custom_items'), 'kind' => 'link',
@@ -110,5 +116,37 @@ final class OverviewController extends BackendUiController
     public function check(): JsonResponse
     {
         return BackendUiResponse::success(['checked_at' => now()->toIso8601String()], trans(CustomModuleAccess::LANG.'overview_check_passed'));
+    }
+
+    /**
+     * Test the Proxmox connection
+     *
+     * Reads the version of Proxmox VE with the stored API token; it changes nothing. Requires the active web-admin session, the Custom Module permission and an active addon; unsafe methods require web CSRF.
+     *
+     * @group Backend UI Endpoints
+     *
+     * @subgroup Custom Module
+     *
+     * @authenticated
+     *
+     * @param  ProxmoxSettings  $settings  Stored Proxmox connection.
+     * @param  ProxmoxClient  $client  Proxmox VE API.
+     * @return JsonResponse Backend UI response envelope.
+     *
+     * @response 200 scenario="Synthetic success" {"success":true,"status":"success","message":"Connected to Proxmox VE 9.0.3.","data":{"version":"9.0.3"}}
+     * @response 422 scenario="Synthetic failure" {"success":false,"status":"error","message":"Unable to connect to Proxmox. Check the API address and the firewall.","errors":{},"code":"proxmox_failed"}
+     */
+    public function testProxmox(ProxmoxSettings $settings, ProxmoxClient $client): JsonResponse
+    {
+        if (! $settings->active()) {
+            return BackendUiResponse::error(422, trans(CustomModuleAccess::LANG.'proxmox_error_disabled'), 'proxmox_failed');
+        }
+        try {
+            $version = $client->version();
+        } catch (ProxmoxException $exception) {
+            return BackendUiResponse::error(422, $exception->getMessage(), 'proxmox_failed');
+        }
+
+        return BackendUiResponse::success(['version' => $version], trans(CustomModuleAccess::LANG.'proxmox_connected', ['version' => $version]));
     }
 }
