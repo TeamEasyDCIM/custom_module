@@ -101,7 +101,7 @@ return BackendUiResponse::success(ExtensionContent::overview([...]));
 new TableActionDefinition(
     key: 'my_module_sync',
     label: 'my-module::backend.sync',
-    url: '/backend/api/v1/my-module/servers/{server}/sync', // below /backend/api/v1/, POST, PUT, PATCH or DELETE
+    url: '/admin/api/v1/my-module/servers/{server}/sync', // below /admin/api/v1/, POST, PUT, PATCH or DELETE
     permissions: ['core.modules.addons.my-module'],         // never empty
     confirm: ['title' => 'my-module::backend.sync_title', 'body' => 'my-module::backend.sync_body'],
 );

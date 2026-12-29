@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Sanctum Admin API v3 routes exposed by Custom Module.
  *
- * Backend UI 2.0 panel pages and `/backend/api/v1/custom-module/*` endpoints live
+ * Backend UI 2.0 panel pages and `/admin/api/v1/custom-module/*` endpoints live
  * in `routes/backend-ui/custom-module.php`.
  */
 

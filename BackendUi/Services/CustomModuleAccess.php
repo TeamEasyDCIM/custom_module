@@ -36,7 +36,7 @@ final class CustomModuleAccess
     public const LANG = self::SLUG.'::backend.';
 
     /** Address prefix and route name prefix of the private endpoints. */
-    public const API = '/backend/api/v1/'.self::SLUG;
+    public const API = '/admin/api/v1/'.self::SLUG;
 
     public const ROUTE = 'backend.api.v1.'.self::SLUG;
 
