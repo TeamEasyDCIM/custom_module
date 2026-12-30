@@ -63,7 +63,7 @@ class CustomModule extends AddonModule implements ModuleInterface
      */
     public function getDocumentation()
     {
-        return 'https://www.easydcim.com/documentation/extensions-integrations/extensions-development/sample-extension/';
+        return 'https://www.easydcim.com/documentation/integrations/building-extensions/';
     }
 
     /**

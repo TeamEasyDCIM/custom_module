@@ -174,4 +174,4 @@ Every endpoint requires `core.modules.addons.custom-module`.
 
 ## Documentation
 
-https://www.easydcim.com/documentation/extensions-integrations/extensions-development/sample-extension/
+https://www.easydcim.com/documentation/integrations/building-extensions/
