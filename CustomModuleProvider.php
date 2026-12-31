@@ -8,7 +8,6 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
 use Modules\Addons\CustomModule\BackendUi\CustomModuleBackendUiProvider;
 use Modules\Addons\CustomModule\Commands\CustomModuleCommand;
-use Modules\Addons\CustomModule\Commands\IpmiBmcResetCommand;
 use Modules\Addons\CustomModule\Observers\DeviceObserver;
 use Throwable;
 
@@ -86,7 +85,6 @@ class CustomModuleProvider extends ModuleServiceProvider
     {
         $this->commands([
             CustomModuleCommand::class,
-            IpmiBmcResetCommand::class,
         ]);
     }
 
@@ -97,8 +95,7 @@ class CustomModuleProvider extends ModuleServiceProvider
      */
     private function registerSchedule(Schedule $schedule): void
     {
-        // Example: run the sample command, which only prints text, every day. Never schedule a command that touches
-        // hardware (custom-module:ipmi-bmc-reset resets the BMC of every IPMI device) in a sample.
+        // Example: run the sample command, which only prints text, every day.
         $schedule->command('custom-module:command')
             ->daily()
             ->withoutOverlapping()

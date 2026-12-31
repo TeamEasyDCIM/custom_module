@@ -23,7 +23,7 @@ options stay.
 
 While active, the sample writes a log line for every saved or deleted device, sets the operating system installation
 status text and runs one scheduled command, `custom-module:command`, which only prints text. The General Settings are only
-stored; the Proxmox reboot method is off until you enable it. `custom-module:ipmi-bmc-reset` **resets the BMC of every IPMI device**; it runs only when you start it yourself.
+stored; the Proxmox reboot method is off until you enable it.
 
 ## What is available
 
@@ -152,7 +152,7 @@ again when the address it is sent to changes.
   column settings and saved views that name it keep working. While the module is off they open without this column.
 - The API v3 endpoints of devices and the statistics also require `api_v3.admin.devices.read`, the metadata endpoint
   `api_v3.admin.devices.metadata_assign`. Metadata is limited to `Custom Module Note` and `Custom Module Enabled`.
-- The daily `custom-module:ipmi-bmc-reset` schedule is gone; the command itself stays.
+- The `custom-module:ipmi-bmc-reset` command and its daily schedule are gone.
 - Options (`custom_module.*`), the database table and the events are unchanged.
 
 ## API v3
