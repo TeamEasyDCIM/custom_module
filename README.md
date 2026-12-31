@@ -10,8 +10,7 @@ For EasyDCIM 1.x use a 1.x version of this module.
 On EasyDCIM 1.x this version registers none of its panel parts: it checks the core classes it needs, writes one line to
 the application log and keeps its commands, schedule, events, observers and API running.
 
-The EasyDCIM 2.0 panel is not released yet. **The extension API is experimental until the EasyDCIM 2.0 release**:
-class names, parameters, keys and payloads may change without notice.
+The extension API is officially supported from EasyDCIM 2.0.0. Test your module before every update of EasyDCIM.
 
 ## Installation
 
