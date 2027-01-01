@@ -133,6 +133,10 @@ PDU and Manual. `Proxmox/ProxmoxRebootMethod.php` adds one for Proxmox VE virtua
 The module stops the machine, puts that network card first in the boot order and starts it. When the installation ends,
 fails or is cancelled, the disk goes first again; Proxmox applies it at the next full stop and start.
 
+After a break in the connection to Proxmox the restart is tried again three times, after 5, 10 and 15 seconds. When
+Proxmox stays unreachable, the installation is marked as failed. If the start was already sent, the installation goes on
+and its log says that the start is not confirmed.
+
 To support another system, replace `ProxmoxClient` and the steps of `restart()`. These events do the work:
 
 | Event | Use |

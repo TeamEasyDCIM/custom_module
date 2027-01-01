@@ -34,6 +34,9 @@ final class ProxmoxRebootMethod
 
     private const START_SECONDS = 15;
 
+    /** Seconds to wait before each new try after a break in the connection to Proxmox. */
+    private const RETRY_PAUSES = [5, 10, 15];
+
     /** Listener: offer the method as the default of a provisioning server. */
     public function serverFields(ArrayObject $fields): void
     {
@@ -64,7 +67,7 @@ final class ProxmoxRebootMethod
             return;
         }
         try {
-            $this->restart($device, fn (string $line) => $this->status($provision, $line));
+            $this->restartWithRetries($device, $provision);
         } catch (ProxmoxException $exception) {
             $this->status($provision, $exception->getMessage());
         } catch (Throwable $exception) {
@@ -98,20 +101,69 @@ final class ProxmoxRebootMethod
         }
     }
 
-    /** @param  Closure(string): void  $status */
-    private function restart(Device $device, Closure $status): void
+    /** Repeats the restart after a short break in the connection; when Proxmox stays unreachable, the installation fails. */
+    private function restartWithRetries(Device $device, OsProvisioning $provision): void
+    {
+        $startSent = false;
+        foreach ([...self::RETRY_PAUSES, null] as $number => $pause) {
+            // Cancelled or ended during the pause: the VM must not boot into the installer.
+            if ($number > 0 && ! OsProvisioning::query()->whereKey($provision->getKey())->whereNull('finished_at')->exists()) {
+                return;
+            }
+            try {
+                $this->restart($device, fn (string $line) => $this->status($provision, $line), $startSent);
+
+                return;
+            } catch (ProxmoxException $exception) {
+                if (! $exception->temporary) {
+                    throw $exception;
+                }
+                if ($pause !== null) {
+                    $this->status($provision, $this->text('status_retry', ['number' => $number + 1, 'total' => count(self::RETRY_PAUSES)]));
+                    Sleep::for($pause)->seconds();
+                } elseif ($startSent) {
+                    // The VM may be installing already, so the installation goes on.
+                    $this->status($provision, $this->text('error_not_confirmed'));
+                } else {
+                    $this->fail($device, $provision, $exception->getMessage());
+                }
+            }
+        }
+    }
+
+    private function fail(Device $device, OsProvisioning $provision, string $reason): void
+    {
+        $module = $provision->getAttribute('server')?->getModuleInstance();
+        if (! is_object($module) || ! method_exists($module, 'failProvisioning')
+            || ! $module->failProvisioning($device, $reason, (int) $provision->getKey())) {
+            $this->status($provision, $reason);
+        }
+    }
+
+    /**
+     * @param  Closure(string): void  $status
+     * @param  bool  $startSent  Whether an earlier try sent the start; set to true right before the start is sent.
+     */
+    private function restart(Device $device, Closure $status, bool &$startSent): void
     {
         // Nothing is changed before the VM is known to be the machine of this device.
         [$node, $vm, $config, $card] = $this->machine($device);
         $client = $this->client();
 
         if ($client->running($node, $vm)) {
+            if ($startSent) {
+                // Only the answer was lost.
+                $status($this->text('status_started', ['vm' => $vm]));
+
+                return;
+            }
             $client->stop($node, $vm);
             $this->waitFor(false, $node, $vm, self::STOP_SECONDS, 'error_not_stopped');
         }
         $client->setBootOrder($node, $vm, [$card, ...$this->bootOrder($config)[1]]);
         $status($this->text('status_network_boot', ['vm' => $vm, 'card' => $card]));
 
+        $startSent = true;
         $client->start($node, $vm);
         $this->waitFor(true, $node, $vm, self::START_SECONDS, 'error_not_started');
         $status($this->text('status_started', ['vm' => $vm]));

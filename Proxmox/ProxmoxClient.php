@@ -12,6 +12,9 @@ use Modules\Addons\CustomModule\BackendUi\Services\CustomModuleAccess;
 /** The few calls of the Proxmox VE API that the reboot method needs. */
 final class ProxmoxClient
 {
+    /** HTTP codes of a short break: a gateway, or a cluster node that the Proxmox API could not reach (595, 596, 599). */
+    private const TEMPORARY = [502, 503, 504, 595, 596, 599];
+
     public function __construct(private readonly ProxmoxSettings $settings) {}
 
     public function version(): string
@@ -62,14 +65,15 @@ final class ProxmoxClient
             $response = $this->request()->{$method}($path, $data);
         } catch (ConnectionException $exception) {
             // The original text may name addresses, so only its kind is passed on.
-            throw new ProxmoxException($this->text(preg_match('/SSL|certificate/i', $exception->getMessage()) === 1 ? 'certificate' : 'connection'));
+            $certificate = preg_match('/SSL|certificate/i', $exception->getMessage()) === 1;
+            throw new ProxmoxException($this->text($certificate ? 'certificate' : 'connection'), ! $certificate);
         }
         if (! $response->successful()) {
             throw new ProxmoxException($this->text(match ($response->status()) {
                 401 => 'unauthorized',
                 403 => 'forbidden',
                 default => 'refused',
-            }, ['code' => $response->status()]));
+            }, ['code' => $response->status()]), in_array($response->status(), self::TEMPORARY, true));
         }
         $answer = $response->json('data');
 
